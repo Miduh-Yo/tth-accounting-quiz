@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, CalendarCheck, Flame, Zap } from 'lucide-react';
 import { api } from '../api.js';
-import Mascot from './Mascot.jsx';
+import Mascot, { mascotName, mascotOfDay } from './Mascot.jsx';
 import Play from './Play.jsx';
 import Result from './Result.jsx';
 import { Badges, Calendar, Leaderboard, WeekStrip } from './Boards.jsx';
@@ -26,6 +26,7 @@ function Home({ user, today, busy, onStart }) {
       <div className="hero-body">
         <h2>Chào {firstName(user)}!</h2>
         <p>{hello}</p>
+        <p className="hero-note">Bạn đồng hành hôm nay: <b>{mascotName(mascotOfDay())}</b></p>
         {!today.isWorkday && <p className="hero-note">Hôm nay là ngày nghỉ, luyện thêm không bắt buộc nhưng vẫn được cộng XP.</p>}
         {!deck && <div className="alert alert-warning" role="alert"><AlertCircle />Chưa có câu hỏi "Đang dùng" để tạo đề. Hãy báo quản trị viên.</div>}
         <button className="big-btn" disabled={!deck || busy} onClick={onStart}>{busy ? 'Đang tải…' : label} {deck && <ArrowRight />}</button>
