@@ -5,8 +5,8 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install --include=dev && npm run build
-    # Gói free không hỗ trợ preDeployCommand nên chạy migration ngay trước khi khởi động.
-    startCommand: npm run db:deploy -w server && npm start
+    # Gói free không hỗ trợ preDeployCommand nên chạy migration ngay trước khi khởi động; seed Super Admin chỉ tạo khi chưa có (mật khẩu tạm in một lần trong Logs nếu chưa đặt SEED_SUPER_ADMIN_PASSWORD).
+    startCommand: npm run db:deploy -w server && (npm run seed:super-admin -w server || true) && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
