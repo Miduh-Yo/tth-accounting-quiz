@@ -13,14 +13,14 @@ test('pct: làm tròn, mẫu số 0 trả null', () => {
   assert.equal(pct(0, 0), null);
 });
 
-test('số ngày làm việc liên tiếp chưa luyện: bỏ cuối tuần, lễ và hôm nay', () => {
+test('số ngày làm việc liên tiếp chưa luyện: bỏ Chủ nhật, lễ và hôm nay', () => {
   const today = '2026-12-09'; // Thứ 4
   assert.equal(countMissedWorkdays({ lastDone: '2026-12-09', today }), 0);
   assert.equal(countMissedWorkdays({ lastDone: '2026-12-08', today }), 0); // hôm nay chưa hết nên chưa tính
   assert.equal(countMissedWorkdays({ lastDone: '2026-12-07', today }), 1); // thiếu Thứ 3
-  assert.equal(countMissedWorkdays({ lastDone: '2026-12-04', today }), 2); // Thứ 6 xong → thiếu Thứ 2, Thứ 3
-  assert.equal(countMissedWorkdays({ lastDone: '2026-12-04', today, holidays: new Set(['2026-12-08']) }), 1);
-  assert.equal(countMissedWorkdays({ lastDone: null, today, createdDate: '2026-12-01' }), 6); // 1/12 là Thứ 3: ngày 1,2,3,4,7,8
+  assert.equal(countMissedWorkdays({ lastDone: '2026-12-04', today }), 3); // Thứ 6 xong → thiếu Thứ 7, Thứ 2, Thứ 3
+  assert.equal(countMissedWorkdays({ lastDone: '2026-12-04', today, holidays: new Set(['2026-12-08']) }), 2);
+  assert.equal(countMissedWorkdays({ lastDone: null, today, createdDate: '2026-12-01' }), 7); // 1/12 là Thứ 3: ngày 1,2,3,4,5,7,8
 });
 
 test('chưa từng luyện: đếm từ ngày tạo tài khoản, không âm', () => {
@@ -41,17 +41,17 @@ test('phân loại: ưu tiên mức nặng', () => {
   assert.equal(classify({ rate: null, missed: 0 }), 'NEW');
 });
 
-test('chuyên cần: chỉ tính ngày làm việc đã qua, hôm nay chỉ tính khi đã luyện, chơi cuối tuần không vượt 100%', () => {
+test('chuyên cần: chỉ tính ngày làm việc đã qua, hôm nay chỉ tính khi đã luyện, chơi Chủ nhật không vượt 100%', () => {
   const from = '2026-12-01', to = '2026-12-31', today = '2026-12-09'; // Thứ 3 → 9/12 là Thứ 4
-  // Ngày làm việc 1,2,3,4,7,8 (đến hạn) ; hôm nay 9 chưa luyện → chưa tính
-  const done = new Set(['2026-12-01', '2026-12-02', '2026-12-05' /* T7 */, '2026-12-08']);
+  // Ngày làm việc 1,2,3,4,5(T7),7,8 (đến hạn) ; hôm nay 9 chưa luyện → chưa tính
+  const done = new Set(['2026-12-01', '2026-12-02', '2026-12-05' /* T7 */, '2026-12-06' /* CN, không tính */, '2026-12-08']);
   const r = attendanceRate({ from, to, today, doneDates: done });
-  assert.deepEqual(r, { dueDays: 6, doneWorkdays: 3, rate: 50 });
+  assert.deepEqual(r, { dueDays: 7, doneWorkdays: 4, rate: 57 });
   done.add('2026-12-09');
-  assert.deepEqual(attendanceRate({ from, to, today, doneDates: done }), { dueDays: 7, doneWorkdays: 4, rate: 57 });
+  assert.deepEqual(attendanceRate({ from, to, today, doneDates: done }), { dueDays: 8, doneWorkdays: 5, rate: 63 });
   // Tài khoản tạo ngày 7/12: chỉ tính từ đó
   assert.equal(attendanceRate({ from, to, today, doneDates: new Set(), createdDate: '2026-12-07' }).dueDays, 2);
-  assert.equal(attendanceRate({ from: '2026-12-12', to: '2026-12-13', today, doneDates: new Set() }).rate, null); // chỉ T7, CN trong tương lai
+  assert.equal(attendanceRate({ from: '2026-12-12', to: '2026-12-13', today, doneDates: new Set() }).rate, null); // toàn ngày tương lai
 });
 
 test('kỳ liền trước có cùng độ dài', () => {

@@ -27,12 +27,12 @@
 
 ## Đang làm trên nhánh dev: "Luyện mỗi ngày" (chế độ mới, chạy song song với Bài kiểm tra)
 Ý tưởng: mỗi ngày một đề chung cho cả công ty, hệ thống tự tạo; trả lời từng câu được chấm ngay (sẽ có pháo hoa ở giao diện); chuỗi ngày, XP, huy hiệu, xếp hạng, điểm danh ✓/✗. Chế độ thi cũ giữ nguyên.
-- **Quyết định đã chốt:** đề chung toàn công ty; dùng toàn bộ câu "Đang dùng" trộn lẫn; có bảng xếp hạng (tuần/tháng); T7/CN không làm mất chuỗi; không bắt buộc, ai không chơi ngày làm việc thì đánh dấu ✗.
+- **Quyết định đã chốt:** đề chung toàn công ty; dùng toàn bộ câu "Đang dùng" trộn lẫn; có bảng xếp hạng (tuần/tháng); ngày làm việc = Thứ 2–Thứ 7 (cập nhật 2026-12-06, công ty làm cả T7); CN/ngày lễ không bắt buộc và không làm mất chuỗi; ai không chơi ngày làm việc thì đánh dấu ✗.
 - **Backend xong (chưa có giao diện):** migration `0010_daily` (DailyDeck, DailySession, DailyAnswer, UserProgress, UserBadge, Holiday, DailySetting); `server/src/daily/` (dates, rules, deck, service); `server/src/routes/daily.js` gắn tại `/api/daily`.
   - Người chơi: `GET /today`, `POST /start`, `POST /sessions/:id/answer`, `GET /leaderboard?scope=week|month&groupId=`, `GET /calendar?month=`
   - Quản trị: `GET/PUT /settings`, `GET/POST/DELETE /holidays`, `POST /pin`, `GET /stats`, `GET /attendance?month=&groupId=` và `/attendance.csv`
   - Đề của ngày tự tạo ở lần đầu có người mở (không cần cron, hợp Render free); ngày tính theo giờ Việt Nam; đáp án đúng chỉ trả sau khi đã trả lời câu đó.
-  - Chưa làm: khoá "đóng băng chuỗi" (không cần vì T7/CN đã không bắt buộc).
+  - Chưa làm: khoá "đóng băng chuỗi" (không cần vì CN/ngày lễ đã không bắt buộc).
 - Test: 68/68 qua (có 16 test đơn vị mới trong `test/daily.test.js` và 1 nhóm test tích hợp cuối `test/integration.test.js`, chạy trên PostgreSQL thật).
 - Bản làm lại giao diện của tôi (nhánh `phase1-backup`, font Nunito, nút 3D) bị trùng với bản có sẵn nên bỏ; sẽ dùng hệ thống thiết kế có sẵn và thêm lớp "vui nhộn" riêng (`daily.css`) chỉ cho màn Luyện mỗi ngày.
 

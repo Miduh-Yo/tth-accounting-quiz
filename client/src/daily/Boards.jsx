@@ -4,7 +4,7 @@ import { api } from '../api.js';
 
 const STATUS_TEXT = { done: 'Đã luyện', missed: 'Chưa luyện', pending: 'Hôm nay', rest: 'Nghỉ', future: '', off: '' };
 
-// Một ô ngày: ✓ đã luyện, ✗ bỏ lỡ ngày làm việc, – nghỉ cuối tuần/lễ.
+// Một ô ngày: ✓ đã luyện, ✗ bỏ lỡ ngày làm việc, – nghỉ Chủ nhật/lễ.
 export function DayMark({ status }) {
   const icon = status === 'done' ? <Check /> : status === 'missed' ? <X /> : status === 'rest' ? <Minus /> : null;
   return <span className={`mark mark-${status}`} aria-label={STATUS_TEXT[status]} title={STATUS_TEXT[status]}>{icon}</span>;
@@ -44,7 +44,7 @@ export function Calendar() {
         {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
         {data?.days.map(d => <div key={d.date} className="cal-cell"><DayMark status={d.status} /><small>{Number(d.date.slice(8))}</small></div>)}
       </div>
-      <div className="legend"><span><DayMark status="done" /> Đã luyện</span><span><DayMark status="missed" /> Chưa luyện</span><span><DayMark status="rest" /> Nghỉ (T7, CN, lễ)</span></div>
+      <div className="legend"><span><DayMark status="done" /> Đã luyện</span><span><DayMark status="missed" /> Chưa luyện</span><span><DayMark status="rest" /> Nghỉ (CN, lễ)</span></div>
     </div>
   </section>;
 }

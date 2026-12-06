@@ -59,7 +59,7 @@ function Attendance() {
 
   return <section className="panel">
     <div className="panel-head">
-      <div><h2>Bảng điểm danh</h2><p>✓ đã luyện · ✗ ngày làm việc chưa luyện · – nghỉ (T7, CN, ngày lễ). Tỷ lệ chỉ tính ngày làm việc.</p></div>
+      <div><h2>Bảng điểm danh</h2><p>✓ đã luyện · ✗ ngày làm việc chưa luyện · – nghỉ (CN, ngày lễ). Tỷ lệ chỉ tính ngày làm việc.</p></div>
       <div className="toolbar">
         <select value={groupId} onChange={e => setGroupId(e.target.value)} aria-label="Lọc theo nhóm">
           <option value="">Tất cả nhân viên</option>
@@ -78,13 +78,13 @@ function Attendance() {
       {data && <div className="table-wrap"><table className="att">
         <thead><tr>
           <th className="att-name">Nhân viên</th>
-          {data.dates.map(d => <th key={d} className={dow(d) >= 5 || holidays.has(d) ? 'att-day off' : 'att-day'} title={fmtDate(d)}>{Number(d.slice(8))}</th>)}
+          {data.dates.map(d => <th key={d} className={dow(d) >= 6 || holidays.has(d) ? 'att-day off' : 'att-day'} title={fmtDate(d)}>{Number(d.slice(8))}</th>)}
           <th className="num">Đã luyện</th><th className="num">Bỏ lỡ</th><th className="num">Tỷ lệ</th>
         </tr></thead>
         <tbody>
           {data.rows.map(r => <tr key={r.userId}>
             <td className="att-name">{r.fullName}<span className="sub">{r.username}</span></td>
-            {r.days.map((s, i) => <td key={i} className={dow(data.dates[i]) >= 5 || holidays.has(data.dates[i]) ? 'att-cell off' : 'att-cell'}><DayMark status={s} /></td>)}
+            {r.days.map((s, i) => <td key={i} className={dow(data.dates[i]) >= 6 || holidays.has(data.dates[i]) ? 'att-cell off' : 'att-cell'}><DayMark status={s} /></td>)}
             <td className="num">{r.doneCount}</td><td className="num">{r.missedCount}</td>
             <td className="num"><b>{r.rate == null ? '—' : `${r.rate}%`}</b></td>
           </tr>)}
@@ -140,7 +140,7 @@ function Holidays() {
     try { await api(`/daily/holidays/${h.date}`, { method: 'DELETE' }); await load(); toast('Đã xoá.'); } catch (err) { setError(err.message); }
   }
   return <section className="panel">
-    <div className="panel-head"><div><h2>Ngày lễ / ngày nghỉ</h2><p>Ngày nghỉ không bị đánh dấu ✗ và không làm đứt chuỗi ngày. T7 và CN luôn là ngày nghỉ.</p></div></div>
+    <div className="panel-head"><div><h2>Ngày lễ / ngày nghỉ</h2><p>Ngày nghỉ không bị đánh dấu ✗ và không làm đứt chuỗi ngày. Chủ nhật luôn là ngày nghỉ.</p></div></div>
     <div className="panel-body">
       <form className="toolbar" onSubmit={add}>
         <label className="field">Ngày<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>

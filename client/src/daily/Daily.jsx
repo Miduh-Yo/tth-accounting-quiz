@@ -44,7 +44,7 @@ function Home({ user, today, busy, onStart }) {
     </div>
 
     <section className="panel daily-panel">
-      <div className="panel-head"><div><h2>Tuần này</h2><p>Ngày làm việc chưa luyện sẽ hiện dấu ✗. Cuối tuần và ngày lễ không bắt buộc.</p></div></div>
+      <div className="panel-head"><div><h2>Tuần này</h2><p>Ngày làm việc chưa luyện sẽ hiện dấu ✗. Chủ nhật và ngày lễ không bắt buộc.</p></div></div>
       <div className="panel-body"><WeekStrip week={today.week} /></div>
     </section>
 

@@ -29,7 +29,7 @@ function missedWorkday(last, date, holidays) {
 }
 
 // Cập nhật chuỗi khi hoàn thành một phiên vào ngày `date`. Chuỗi chỉ đứt khi bỏ lỡ một ngày làm việc;
-// Thứ 7, Chủ nhật và ngày lễ không bắt buộc, nhưng chơi vào các ngày đó vẫn được cộng.
+// Chủ nhật và ngày lễ không bắt buộc, nhưng chơi vào các ngày đó vẫn được cộng.
 export function creditStreak({ currentStreak = 0, longestStreak = 0, lastCreditedDate = null }, date, holidays = new Set()) {
   if (lastCreditedDate && lastCreditedDate >= date) return { currentStreak, longestStreak, lastCreditedDate };
   const next = lastCreditedDate && !missedWorkday(lastCreditedDate, date, holidays) ? currentStreak + 1 : 1;

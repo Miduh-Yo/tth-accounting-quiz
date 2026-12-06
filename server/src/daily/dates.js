@@ -14,10 +14,10 @@ export const addDays = (s, n) => fromUtc(toUtc(s) + n * 86_400_000);
 export const weekday = s => new Date(toUtc(s)).getUTCDay();
 export const diffDays = (a, b) => Math.round((toUtc(a) - toUtc(b)) / 86_400_000);
 
-// Ngày làm việc: Thứ 2–Thứ 6 và không nằm trong danh sách ngày lễ (Set các chuỗi ngày).
+// Ngày làm việc: Thứ 2–Thứ 7 (công ty làm cả Thứ 7; chỉ Chủ nhật nghỉ) và không nằm trong danh sách ngày lễ (Set các chuỗi ngày).
 export function isWorkday(s, holidays = new Set()) {
   const w = weekday(s);
-  return w >= 1 && w <= 5 && !holidays.has(s);
+  return w >= 1 && w <= 6 && !holidays.has(s);
 }
 
 // Thứ 2 của tuần chứa ngày s.

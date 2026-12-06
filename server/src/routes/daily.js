@@ -282,7 +282,7 @@ dailyRouter.get('/stats', admin, async (_req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Bảng điểm danh: mỗi nhân viên một hàng, mỗi ngày một ô ✓ / ✗ (T7, CN, ngày lễ là "nghỉ").
+// Bảng điểm danh: mỗi nhân viên một hàng, mỗi ngày một ô ✓ / ✗ (CN, ngày lễ là "nghỉ").
 async function buildAttendance(month, groupId) {
   const { first, last } = monthRange(month);
   const today = vnDate();
@@ -296,7 +296,7 @@ async function buildAttendance(month, groupId) {
     const ctx = { today, holidays, done: doneBy.get(u.id), createdDate: createdDateOf(u) };
     const days = dates.map(d => dayStatus(d, ctx));
     const missed = days.filter(s => s === 'missed').length, done = days.filter(s => s === 'done').length;
-    // Tỷ lệ tính trên các ngày làm việc đã qua (+ hôm nay nếu đã chơi); chơi cuối tuần không làm tăng quá 100%.
+    // Tỷ lệ tính trên các ngày làm việc đã qua (+ hôm nay nếu đã chơi); chơi ngày nghỉ không làm tăng quá 100%.
     const dueDays = dates.filter((d, i) => days[i] !== 'off' && isWorkday(d, holidays) && d <= today && (d < today || days[i] === 'done')).length;
     const doneWorkdays = dates.filter((d, i) => days[i] === 'done' && isWorkday(d, holidays)).length;
     return { userId: u.id, fullName: u.fullName, username: u.username, days, doneCount: done, missedCount: missed,

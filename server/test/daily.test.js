@@ -14,7 +14,8 @@ test('tiện ích ngày: cộng ngày, thứ, ngày làm việc, đầu tuần, 
   assert.equal(addDays('2026-03-01', -1), '2026-02-28');
   assert.equal(weekday('2026-11-28'), 6); // Thứ 7
   assert.equal(isWorkday('2026-11-27'), true); // Thứ 6
-  assert.equal(isWorkday('2026-11-28'), false);
+  assert.equal(isWorkday('2026-11-28'), true); // Thứ 7 là ngày làm việc
+  assert.equal(isWorkday('2026-11-29'), false); // Chủ nhật
   assert.equal(isWorkday('2026-11-27', new Set(['2026-11-27'])), false); // ngày lễ
   assert.equal(weekStart('2026-11-29'), '2026-11-23'); // CN → Thứ 2 trước đó
   assert.equal(weekStart('2026-11-23'), '2026-11-23');
@@ -50,12 +51,13 @@ test('chuỗi ngày: liên tiếp thì tăng, cùng ngày không tăng thêm', (
   assert.equal(creditStreak(p, '2026-11-24').currentStreak, 2);
 });
 
-test('chuỗi ngày: T7/CN không bắt buộc, không làm đứt chuỗi', () => {
+test('chuỗi ngày: Chủ nhật không bắt buộc; bỏ lỡ Thứ 7 thì đứt chuỗi', () => {
   const fri = { currentStreak: 5, longestStreak: 5, lastCreditedDate: '2026-11-27' };
-  assert.equal(creditStreak(fri, '2026-11-30').currentStreak, 6); // Thứ 6 → Thứ 2
-  assert.equal(creditStreak(fri, '2026-11-28').currentStreak, 6); // chơi thêm Thứ 7 vẫn được cộng
+  assert.equal(creditStreak(fri, '2026-11-28').currentStreak, 6); // Thứ 6 → Thứ 7
+  assert.equal(creditStreak(fri, '2026-11-30').currentStreak, 1); // bỏ lỡ Thứ 7 → đứt chuỗi
   const sat = creditStreak(fri, '2026-11-28');
-  assert.equal(creditStreak(sat, '2026-11-30').currentStreak, 7); // Thứ 7 → Thứ 2
+  assert.equal(creditStreak(sat, '2026-11-30').currentStreak, 7); // Thứ 7 → Thứ 2 (CN nghỉ)
+  assert.equal(liveStreak(sat, '2026-11-29'), 6); // CN: chuỗi còn nguyên
 });
 
 test('chuỗi ngày: bỏ lỡ một ngày làm việc thì về 1, giữ kỷ lục', () => {
@@ -75,10 +77,10 @@ test('chuỗi hiển thị: hôm nay chưa chơi thì chưa mất', () => {
   const p = { currentStreak: 4, lastCreditedDate: '2026-11-26' }; // Thứ 5
   assert.equal(liveStreak(p, '2026-11-27'), 4); // Thứ 6 chưa chơi: chưa mất
 });
-test('chuỗi hiển thị: bỏ lỡ Thứ 6 rồi sang Thứ 2 thì mất', () => {
-  const p = { currentStreak: 4, lastCreditedDate: '2026-11-26' };
-  assert.equal(liveStreak(p, '2026-11-30'), 0);
-  assert.equal(liveStreak({ currentStreak: 4, lastCreditedDate: '2026-11-27' }, '2026-11-30'), 4);
+test('chuỗi hiển thị: bỏ lỡ Thứ 7 rồi sang Thứ 2 thì mất', () => {
+  assert.equal(liveStreak({ currentStreak: 4, lastCreditedDate: '2026-11-26' }, '2026-11-30'), 0); // thiếu Thứ 6 và Thứ 7
+  assert.equal(liveStreak({ currentStreak: 4, lastCreditedDate: '2026-11-27' }, '2026-11-30'), 0); // thiếu Thứ 7
+  assert.equal(liveStreak({ currentStreak: 4, lastCreditedDate: '2026-11-28' }, '2026-11-30'), 4); // Thứ 7 xong, CN nghỉ
   assert.equal(liveStreak(undefined, '2026-11-30'), 0);
 });
 

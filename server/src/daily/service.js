@@ -126,7 +126,7 @@ export async function finalizeIfDone(tx, sessionId, holidays) {
 
 // ---- Điểm danh ----
 // done: đã hoàn thành · missed: ngày làm việc đã qua mà chưa chơi · pending: hôm nay chưa chơi
-// rest: T7/CN/ngày lễ không chơi · off: trước ngày tạo tài khoản · future: chưa tới
+// rest: CN/ngày lễ không chơi · off: trước ngày tạo tài khoản · future: chưa tới
 export function dayStatus(date, { today, holidays, done, createdDate }) {
   if (createdDate && date < createdDate) return 'off';
   if (done.has(date)) return 'done';
