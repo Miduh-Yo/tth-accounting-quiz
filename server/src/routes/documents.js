@@ -12,7 +12,7 @@ const httpUrl = z.string().trim().max(500).refine(v => {
   try { return ['http:', 'https:'].includes(new URL(v).protocol); } catch { return false; }
 }, 'Liên kết phải bắt đầu bằng http:// hoặc https://');
 
-const blank = v => (v === '' ? undefined : v);
+const blank = v => (v === '' || v === null ? undefined : v);
 const schema = z.object({
   title: z.string().trim().min(1, 'Nhập tên tài liệu').max(300),
   code: z.preprocess(blank, z.string().trim().max(100).optional()).transform(v => v || null),

@@ -227,6 +227,11 @@ test('luồng đầy đủ: RBAC, câu hỏi, nhập CSV, nhóm, giao đề, là
     const d = await admin.post('/documents', { title: 'Thông tư 78', code: '78/2014/TT-BTC', url: 'https://example.com/tt78', effectiveDate: '2014-08-02', summary: '' });
     assert.equal(d.status, 201);
     assert.equal(d.body.document.summary, null);
+    // Sửa tài liệu: form gửi lại các trường trống dưới dạng null (từ CSDL) — không được báo lỗi
+    const upd = await admin.put(`/documents/${d.body.document.id}`, { title: 'Thông tư 78 (sửa)', code: null, url: null, summary: null, effectiveDate: null, status: 'ACTIVE' });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.body.document.code, null);
+    await admin.put(`/documents/${d.body.document.id}`, { title: 'Thông tư 78', code: '78/2014/TT-BTC', url: 'https://example.com/tt78', effectiveDate: '2014-08-02', summary: '' });
     const arch = await admin.post('/documents', { title: 'Cũ', status: 'ARCHIVED' });
     assert.equal((await e2.get('/documents')).body.documents.length, 1); // nhân viên chỉ thấy tài liệu hiệu lực
     assert.equal((await admin.get('/documents?all=1')).body.documents.length, 2);
