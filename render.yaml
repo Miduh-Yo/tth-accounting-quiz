@@ -1,9 +1,4 @@
-# Render Blueprint: 1 web service (API + giao diện) + 1 PostgreSQL.
-databases:
-  - name: tth-quiz-db
-    plan: free
-    databaseName: tth_quiz
-
+# Render Blueprint: 1 web service (API + giao diện). Cơ sở dữ liệu PostgreSQL đặt ngoài (Neon), vì DB miễn phí của Render hết hạn sau 30 ngày.
 services:
   - type: web
     name: tth-accounting-quiz
@@ -16,10 +11,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      # Chuỗi kết nối Neon (loại trực tiếp, không pooling), đặt trong Render Dashboard.
       - key: DATABASE_URL
-        fromDatabase:
-          name: tth-quiz-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: COOKIE_SECURE
