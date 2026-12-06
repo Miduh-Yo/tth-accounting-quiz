@@ -4,7 +4,18 @@ import { addDays, isWorkday, vnDate } from './dates.js';
 import { pickDeck, seeded, shuffle } from './deck.js';
 import { BADGES, completionXp, creditStreak, levelInfo, newBadges } from './rules.js';
 
-export const getSettings = () => prisma.dailySetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+// Đọc trước, chỉ tạo khi chưa có. Prisma upsert không an toàn khi nhiều yêu cầu cùng tạo dòng đầu tiên (lỗi P2002),
+// nên nếu thua cuộc đua thì đọc lại dòng do yêu cầu kia vừa tạo.
+export async function getSettings() {
+  const found = await prisma.dailySetting.findUnique({ where: { id: 1 } });
+  if (found) return found;
+  try {
+    return await prisma.dailySetting.create({ data: { id: 1 } });
+  } catch (e) {
+    if (e.code !== 'P2002') throw e;
+    return prisma.dailySetting.findUnique({ where: { id: 1 } });
+  }
+}
 
 export async function holidaySet() {
   return new Set((await prisma.holiday.findMany({ select: { date: true } })).map(h => h.date));

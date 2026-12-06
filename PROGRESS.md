@@ -43,7 +43,7 @@
 
 - **Báo cáo kết quả luyện (2026-12-06, nhánh claude/charming-noether-f95w3x):** tab "Kết quả" trong Quản trị → Luyện hàng ngày (chỉ ADMIN trở lên). Gồm: tổng quan kỳ (tuần/tháng/30 ngày/tuỳ chọn, lọc nhóm), vinh danh (chăm chỉ, chuỗi, chính xác, tiến bộ), bảng theo nhân viên (đúng/sai/% đúng/chuyên cần/phân loại, sắp xếp, lọc), chi tiết từng người (lịch ngày + các câu sai), danh sách cần nhắc kèm nút sao chép lời nhắc, theo câu hỏi (câu/chủ đề sai nhiều), CSV theo nhân viên và CSV từng câu trả lời (cho Excel/Power BI). Màn Hôm nay hiện lời khen/nhắc nhẹ riêng cho từng người (`server/src/daily/messages.js`, có test). API: `/api/daily/report`, `/report/user/:id`, `/report/questions`, `/report/export.csv`, `/report/answers.csv`. Không đổi schema.
   - Chưa làm: phân quyền theo chi nhánh (mô hình dữ liệu chưa có khái niệm chi nhánh cho Admin; Admin hiện xem toàn bộ như các màn quản trị khác, có thể lọc theo Nhóm).
-  - Lỗi có sẵn (chưa sửa): lần đầu trên CSDL trống, `/daily/today` có thể trả 500 do hai lệnh `dailySetting.upsert` chạy song song (P2002); tải lại là hết.
+  - Đã sửa: `/daily/today` trả 500 lần đầu trên CSDL trống (hai `dailySetting.upsert` chạy song song); `getSettings` nay đọc trước, tạo sau, bắt P2002.
 
 ## Bước tiếp theo (Luyện mỗi ngày)
 1. Duyệt toàn bộ trên máy với dữ liệu thật (cần `npm run db:migrate` để tạo bảng mới), sửa chi tiết rồi gộp `dev` vào `main`. Render sẽ tự chạy migration `0010_daily`.

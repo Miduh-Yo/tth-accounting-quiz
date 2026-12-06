@@ -509,6 +509,13 @@ test('luyện mỗi ngày: đề tự tạo, chấm từng câu, huy hiệu, x�
     assert.ok(m.text && !m.text.includes('{'));
   });
 
+  await t.test('CSDL chưa có cài đặt: nhiều yêu cầu đồng thời đều thành công (không lỗi 500)', async () => {
+    await prisma.$executeRawUnsafe('TRUNCATE "DailySetting"');
+    const rs = await Promise.all([d1, d2, d1, d2, admin].map(c => c.get('/daily/today')));
+    assert.deepEqual(rs.map(r => r.status), [200, 200, 200, 200, 200]);
+    assert.equal((await admin.get('/daily/settings')).body.settings.questionsPerDeck, 10);
+  });
+
   await t.test('thống kê: ai đã/chưa chơi hôm nay, kho còn đủ cho mấy ngày', async () => {
     const st = (await admin.get('/daily/stats')).body;
     assert.equal(st.poolCount, 6);
