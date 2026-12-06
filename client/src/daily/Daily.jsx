@@ -33,6 +33,8 @@ function Home({ user, today, busy, onStart }) {
       </div>
     </section>
 
+    {today.message && <p className={`daily-msg ${today.message.tone}`} role="status">{today.message.text}</p>}
+
     <div className="stat-row">
       <div className="stat"><span className="stat-ico flame"><Flame /></span><b>{progress.streak}</b><small>ngày liên tiếp{progress.longestStreak > progress.streak ? ` · kỷ lục ${progress.longestStreak}` : ''}</small></div>
       <div className="stat"><span className="stat-ico sun"><Zap /></span><b>{progress.xp}</b><small>tổng XP</small></div>

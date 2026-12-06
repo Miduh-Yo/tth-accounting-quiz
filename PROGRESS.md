@@ -41,6 +41,10 @@
 - **Giao diện quản trị xong** (`client/src/daily/DailyAdmin.jsx`, mục "Luyện hàng ngày" trong menu Quản trị): Tổng quan (hôm nay đã/chưa luyện, kho còn đủ cho N ngày + cảnh báo sắp cạn, trạng thái đề hôm nay), Điểm danh (bảng ✓/✗ theo tháng và nhóm, tỷ lệ chỉ tính ngày làm việc, tải CSV), Cài đặt (số câu mỗi đề, khoảng không lặp, bật/tắt xếp hạng, ngày lễ, ghim đề riêng cho một ngày). Đã chạy thử với server và PostgreSQL tạm có lịch sử mẫu; sửa lỗi màu ✓/✗ không hiện ngoài vùng người chơi (biến màu chuyển lên `:root`).
 - Chưa làm: nhắc bài kiểm tra được giao trên màn Hôm nay; email/Zalo nhắc (cần dịch vụ gửi thư riêng).
 
+- **Báo cáo kết quả luyện (2026-12-06, nhánh claude/charming-noether-f95w3x):** tab "Kết quả" trong Quản trị → Luyện hàng ngày (chỉ ADMIN trở lên). Gồm: tổng quan kỳ (tuần/tháng/30 ngày/tuỳ chọn, lọc nhóm), vinh danh (chăm chỉ, chuỗi, chính xác, tiến bộ), bảng theo nhân viên (đúng/sai/% đúng/chuyên cần/phân loại, sắp xếp, lọc), chi tiết từng người (lịch ngày + các câu sai), danh sách cần nhắc kèm nút sao chép lời nhắc, theo câu hỏi (câu/chủ đề sai nhiều), CSV theo nhân viên và CSV từng câu trả lời (cho Excel/Power BI). Màn Hôm nay hiện lời khen/nhắc nhẹ riêng cho từng người (`server/src/daily/messages.js`, có test). API: `/api/daily/report`, `/report/user/:id`, `/report/questions`, `/report/export.csv`, `/report/answers.csv`. Không đổi schema.
+  - Chưa làm: phân quyền theo chi nhánh (mô hình dữ liệu chưa có khái niệm chi nhánh cho Admin; Admin hiện xem toàn bộ như các màn quản trị khác, có thể lọc theo Nhóm).
+  - Lỗi có sẵn (chưa sửa): lần đầu trên CSDL trống, `/daily/today` có thể trả 500 do hai lệnh `dailySetting.upsert` chạy song song (P2002); tải lại là hết.
+
 ## Bước tiếp theo (Luyện mỗi ngày)
 1. Duyệt toàn bộ trên máy với dữ liệu thật (cần `npm run db:migrate` để tạo bảng mới), sửa chi tiết rồi gộp `dev` vào `main`. Render sẽ tự chạy migration `0010_daily`.
 2. Bảo đảm kho có đủ câu "Đang dùng" (nên từ 150 câu trở lên); xem mục Tổng quan để biết "kho còn đủ cho N ngày".

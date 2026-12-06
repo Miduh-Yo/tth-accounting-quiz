@@ -456,6 +456,59 @@ test('luyện mỗi ngày: đề tự tạo, chấm từng câu, huy hiệu, x�
     assert.match(csv.text, /✓/);
   });
 
+  await t.test('báo cáo kết quả: phân quyền, bảng theo nhân viên, câu sai, câu hỏi khó, CSV, lời nhắc', async () => {
+    assert.equal((await anon.get('/daily/report')).status, 401);
+    for (const p of ['/daily/report', '/daily/report/export.csv', '/daily/report/questions', '/daily/report/answers.csv', '/daily/report/user/x']) {
+      assert.equal((await d1.get(p)).status, 403, p);
+    }
+    assert.equal((await admin.get('/daily/report?from=2026-12-31&to=2026-12-01')).status, 400);
+    assert.equal((await admin.get('/daily/report?from=2020-01-01&to=2026-12-31')).status, 400); // quá 366 ngày
+
+    const r = (await admin.get('/daily/report')).body;
+    const a = r.rows.find(x => x.username === 'day1'), b = r.rows.find(x => x.username === 'day2');
+    assert.deepEqual([a.doneDays, a.total, a.correct, a.wrong, a.accuracy], [1, 6, 5, 1, 83]);
+    assert.deepEqual([b.doneDays, b.total, b.correct, b.wrong, b.accuracy], [1, 6, 6, 0, 100]);
+    assert.equal(a.missed, 0);
+    assert.equal(a.nudge, null);
+    assert.ok(!r.rows.some(x => x.username === 'adm'), 'chỉ tính nhân viên');
+    assert.ok(r.summary.participated >= 2 && r.summary.totalAnswered >= 12);
+    const nv2 = r.rows.find(x => x.username === 'nv2');
+    assert.equal(nv2.doneDays, 0);
+    assert.equal(r.honors.streak[0].value, 1);
+
+    const detail = (await admin.get(`/daily/report/user/${a.userId}`)).body;
+    assert.equal(detail.user.username, 'day1');
+    assert.equal(detail.totals.wrong, 1);
+    assert.equal(detail.wrong.length, 1);
+    assert.equal(detail.wrong[0].wrongCount, 1);
+    assert.deepEqual(detail.wrong[0].correct, ['A']);
+    assert.deepEqual(detail.wrong[0].picked, ['B']);
+    assert.equal(detail.days.at(-1).status, 'done');
+    assert.equal((await admin.get(`/daily/report/user/${b.userId}`)).body.wrong.length, 0);
+    assert.equal((await admin.get('/daily/report/user/khong-co')).status, 404);
+
+    const qr = (await admin.get('/daily/report/questions?min=1')).body;
+    assert.equal(qr.questions.length, 1); // chỉ 1 câu bị sai
+    assert.equal(qr.questions[0].wrongRate, 50); // day1 sai, day2 đúng
+    assert.ok(qr.topics.length >= 1);
+    assert.equal((await admin.get('/daily/report/questions?min=5')).body.questions.length, 0); // chưa đủ 5 lượt
+
+    const csv = await admin.get('/daily/report/export.csv', true);
+    assert.equal(csv.status, 200);
+    assert.equal(csv.bom, true);
+    assert.match(csv.text, /Chăm chỉ|Cần nhắc|Cần gọi hồn|Đều đặn|Mới tham gia/);
+    const raw = await admin.get('/daily/report/answers.csv', true);
+    assert.equal(raw.status, 200);
+    assert.equal(raw.text.trim().split('\r\n').length, 1 + 12); // tiêu đề + 6 + 6 câu trả lời
+    assert.match(raw.text, /Sai/);
+  });
+
+  await t.test('màn Hôm nay có lời khen riêng sau khi xong bài', async () => {
+    const m = (await d1.get('/daily/today')).body.message;
+    assert.equal(m.tone, 'praise');
+    assert.ok(m.text && !m.text.includes('{'));
+  });
+
   await t.test('thống kê: ai đã/chưa chơi hôm nay, kho còn đủ cho mấy ngày', async () => {
     const st = (await admin.get('/daily/stats')).body;
     assert.equal(st.poolCount, 6);

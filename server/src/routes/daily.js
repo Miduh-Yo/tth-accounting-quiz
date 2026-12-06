@@ -7,6 +7,9 @@ import { toCsv } from '../csv.js';
 import { gradeQuestion } from '../grading.js';
 import { DATE_RE, MONTH_RE, addDays, eachDay, isWorkday, monthRange, vnDate, weekStart } from '../daily/dates.js';
 import { BADGES, answerXp, levelInfo, liveStreak } from '../daily/rules.js';
+import { countMissedWorkdays } from '../daily/report.js';
+import { todayMessage } from '../daily/messages.js';
+import { reportRouter } from './dailyReport.js';
 import {
   activePool, badgeInfo, createdDateOf, dayStatus, ensureDeck, finalizeIfDone, finishedDatesByUser,
   getProgress, getSettings, holidaySet, lastUsedMap, loadQuestions, present, reveal
@@ -15,6 +18,7 @@ import {
 export const dailyRouter = Router();
 dailyRouter.use(requireAuth);
 const admin = requireRole('ADMIN');
+dailyRouter.use('/report', reportRouter);
 
 const WEEKDAY_LABEL = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -40,8 +44,17 @@ dailyRouter.get('/today', async (req, res, next) => {
     const from = weekStart(today), days = eachDay(from, addDays(from, 6));
     const done = (await finishedDatesByUser([req.user.id], from, addDays(from, 6))).get(req.user.id);
     const ctx = { today, holidays, done, createdDate: createdDateOf(req.user) };
+    const finished = Boolean(session?.finishedAt);
+    // Lời khen / nhắc nhẹ riêng cho người đang xem (không ai khác thấy).
+    const message = todayMessage({
+      user: req.user, today, finished, started: Boolean(session), isWorkday: isWorkday(today, holidays),
+      streak: liveStreak(progress, today, holidays), longest: progress.longestStreak,
+      missed: countMissedWorkdays({ lastDone: progress.lastCreditedDate, today, holidays, createdDate: createdDateOf(req.user) }),
+      never: !progress.lastCreditedDate, correct: session?.correct ?? 0, total: session?.total ?? 0,
+      sessionsDone: finished ? await prisma.dailySession.count({ where: { userId: req.user.id, finishedAt: { not: null } } }) : 0
+    });
     res.json({
-      date: today, isWorkday: isWorkday(today, holidays),
+      message, date: today, isWorkday: isWorkday(today, holidays),
       deck: deck ? { questionCount: deck.questionIds.length } : null,
       session: session ? { id: session.id, answeredCount: session._count.answers, total: session.total,
         finished: Boolean(session.finishedAt), ...sessionSummary(session) } : null,

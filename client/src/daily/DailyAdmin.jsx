@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Download, Plus } from 'lucide
 import { api } from '../api.js';
 import { Chip, useDialog } from '../ui.jsx';
 import { DayMark } from './Boards.jsx';
+import DailyReport from './DailyReport.jsx';
 
 const todayStr = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10); // giờ Việt Nam
 const thisMonth = () => todayStr().slice(0, 7);
@@ -198,13 +199,14 @@ function PinDeck() {
 
 export default function DailyAdmin() {
   const [tab, setTab] = useState('overview');
-  const tabs = [['overview', 'Tổng quan'], ['attendance', 'Điểm danh'], ['settings', 'Cài đặt']];
+  const tabs = [['overview', 'Tổng quan'], ['attendance', 'Điểm danh'], ['report', 'Kết quả'], ['settings', 'Cài đặt']];
   return <div className="stack">
     <div className="seg seg-wide" role="tablist" aria-label="Luyện hàng ngày">
       {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
     </div>
     {tab === 'overview' && <Overview />}
     {tab === 'attendance' && <Attendance />}
+    {tab === 'report' && <DailyReport />}
     {tab === 'settings' && <><SettingsForm /><Holidays /><PinDeck /></>}
   </div>;
 }
