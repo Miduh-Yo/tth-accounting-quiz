@@ -20,6 +20,9 @@ services:
         value: "true"
       - key: CLIENT_ORIGIN
         sync: false
+      # Tuỳ chọn: khoá dùng chung để Cổng phần mềm đồng bộ tài khoản sang (>= 32 ký tự). Đặt trong Render Dashboard.
+      - key: TTH_KHOA_DONG_BO
+        sync: false
       # Tuỳ chọn: bật tính năng sinh câu hỏi bằng AI. Đặt khoá trong Render Dashboard, không ghi vào mã nguồn.
       - key: ANTHROPIC_API_KEY
         sync: false

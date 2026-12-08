@@ -61,6 +61,9 @@ Cách này không cần khoá API, bạn xem và chỉnh từng câu ngay trong 
 
 Tính năng **Sinh bằng AI** (cần `ANTHROPIC_API_KEY`) phù hợp khi muốn tạo nhanh trong phần mềm; quy trình trên phù hợp khi cần chất lượng cao, tài liệu lớn/nhiều định dạng và chưa muốn trả phí API.
 
+## Đồng bộ tài khoản từ Cổng phần mềm
+Đặt biến `TTH_KHOA_DONG_BO` (>= 32 ký tự, cùng giá trị với `data/KHOA-DONG-BO.txt` của Cổng) để Cổng tạo tài khoản Nhân viên (tên đăng nhập = mã NV) và khoá tài khoản qua `POST /api/dong-bo/nguoi-dung`. Không đặt thì đường dẫn trả 404. Tài khoản tạo từ Cổng có mật khẩu ngẫu nhiên: quản trị vào tab Tài khoản đặt lại mật khẩu (và mở khoá) trước khi người dùng đăng nhập.
+
 ## Chưa làm
 - Tải file tài liệu lên (hiện chỉ lưu liên kết, vì ổ đĩa Render gói miễn phí không bền).
 - Phòng thi trực tiếp chưa có: chat, camera giám sát, nhiều instance server (Redis adapter).

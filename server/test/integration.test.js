@@ -11,6 +11,7 @@ const DB = process.env.TEST_DATABASE_URL;
 const PORT = 4100 + Math.floor(Math.random() * 500);
 const BASE = `http://127.0.0.1:${PORT}/api`;
 const PW = 'TestPassw0rd!';
+const SYNC_KEY = 'k'.repeat(40);
 let server, prisma;
 
 function client() {
@@ -57,7 +58,7 @@ before(async () => {
   await prisma.$executeRawUnsafe('TRUNCATE "User","Question","Exam","Group","AuditLog" RESTART IDENTITY CASCADE');
   await prisma.user.create({ data: { username: 'root', fullName: 'Root', role: 'SUPER_ADMIN', passwordHash: await hashPassword(PW) } });
   server = spawn(process.execPath, ['src/index.js'], {
-    env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), JWT_SECRET: 'x'.repeat(40),
+    env: { ...process.env, DATABASE_URL: DB, PORT: String(PORT), JWT_SECRET: 'x'.repeat(40), TTH_KHOA_DONG_BO: SYNC_KEY,
       // Khoá giả + địa chỉ không tồn tại: đảm bảo test không bao giờ gọi API thật.
       ANTHROPIC_API_KEY: 'sk-ant-fake-for-tests', ANTHROPIC_BASE_URL: 'http://127.0.0.1:9' }, stdio: 'pipe'
   });
@@ -549,4 +550,33 @@ test('luyện mỗi ngày: đề tự tạo, chấm từng câu, huy hiệu, x�
     assert.deepEqual([ok.status, ok.body.deck.questionCount, ok.body.deck.pinned], [201, 5, true]);
     assert.equal((await admin.post('/daily/pin', { date: (await d1.get('/daily/today')).body.date, questionIds: five })).status, 409);
   });
+});
+
+test('đồng bộ tài khoản từ Cổng: cần khoá, tạo Nhân viên, chỉ khoá thêm, không mở', { skip: !DB }, async () => {
+  const sync = async (body, key = SYNC_KEY) => {
+    const res = await fetch(BASE + '/dong-bo/nguoi-dung', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(body)
+    });
+    return [res.status, (await res.json()).ket_qua];
+  };
+  const find = username => prisma.user.findUnique({ where: { username } });
+
+  assert.equal((await sync({ ma_nv: '000001' }, 'sai'))[0], 401);
+  assert.equal(await find('000001'), null);
+  assert.equal((await sync({ ma_nv: 'root' }))[0], 422);
+  assert.deepEqual(await sync({ ma_nv: '000001', chi_cap_nhat: true }), [200, 'khong_co']);
+
+  assert.deepEqual(await sync({ ma_nv: '000001', ho_ten: 'Khoá Sẵn' }), [200, 'da_tao']);
+  assert.deepEqual([(await find('000001')).status, (await find('000001')).role], ['LOCKED', 'EMPLOYEE']);
+  assert.deepEqual(await sync({ ma_nv: '000001', khoa_moi: false }), [200, 'da_co']);
+  assert.equal((await find('000001')).status, 'LOCKED');
+
+  assert.deepEqual(await sync({ ma_nv: '000002', khoa_moi: false }), [200, 'da_tao']);
+  assert.equal((await find('000002')).status, 'ACTIVE');
+  assert.deepEqual(await sync({ ma_nv: '000002', ngung: true, chi_cap_nhat: true }), [200, 'da_co']);
+  assert.equal((await find('000002')).status, 'LOCKED');
+
+  await prisma.user.create({ data: { username: '000003', fullName: 'S', role: 'SUPER_ADMIN', passwordHash: 'x' } });
+  await sync({ ma_nv: '000003', ngung: true });
+  assert.equal((await find('000003')).status, 'ACTIVE');
 });

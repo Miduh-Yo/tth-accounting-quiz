@@ -22,6 +22,7 @@ import { reportsRouter } from './routes/reports.js';
 import { documentsRouter } from './routes/documents.js';
 import { ssoRouter } from './routes/sso.js';
 import { dailyRouter } from './routes/daily.js';
+import { syncRouter } from './routes/sync.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -46,6 +47,7 @@ app.use('/api/groups', groupsRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/documents', documentsRouter);
 app.use('/api/daily', dailyRouter);
+app.use('/api/dong-bo', syncRouter); // đồng bộ tài khoản từ Cổng phần mềm (TTH_KHOA_DONG_BO)
 app.use('/sso', ssoRouter); // đăng nhập một lần từ Cổng phần mềm (TTH_CONG_URL)
 
 // Production: phục vụ giao diện đã build cùng origin với API (cookie phiên hoạt động không cần CORS).
