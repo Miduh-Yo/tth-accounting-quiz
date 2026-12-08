@@ -237,6 +237,7 @@ examsRouter.post('/:id/start', async (req, res, next) => {
     res.json({
       done: false, attemptId: attempt.id, endsAt: end, serverNow: new Date(),
       exam: { id: exam.id, title: exam.title },
+      instant: !exam.live, // phòng thi trực tiếp: nộp bài rồi mới xem đáp án
       questions: exam.questions.map(({ question: q }) => ({
         id: q.id, content: q.content, type: q.type,
         options: q.options.map(o => ({ id: o.id, text: o.text }))
@@ -249,13 +250,14 @@ examsRouter.post('/:id/start', async (req, res, next) => {
 
 const answerSchema = z.object({ questionId: z.string(), selectedIds: z.array(z.string()).min(1, 'Chọn đáp án trước khi kiểm tra').max(8) });
 
-// Kiểm tra một câu ngay khi làm: lưu, khoá đáp án rồi mới trả đáp án đúng.
+// Kiểm tra một câu ngay khi làm (không áp dụng cho phòng thi trực tiếp): lưu, khoá đáp án rồi mới trả đáp án đúng.
 examsRouter.post('/attempts/:attemptId/answer', async (req, res, next) => {
   try {
     const parsed = answerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const attempt = await prisma.attempt.findUnique({ where: { id: req.params.attemptId }, include: { exam: true } });
     if (!attempt || attempt.userId !== req.user.id) return res.status(404).json({ error: 'Không tìm thấy bài làm' });
+    if (attempt.exam.live) return res.status(403).json({ error: 'Phòng thi trực tiếp chỉ xem đáp án sau khi nộp bài' });
     if (attempt.submittedAt) return res.status(409).json({ error: 'Bài đã được nộp' });
     if (Date.now() > deadline(attempt, attempt.exam).getTime() + GRACE_MS) return res.status(400).json({ error: 'Đã hết giờ làm bài' });
     const link = await prisma.examQuestion.findUnique({

@@ -184,6 +184,7 @@ test('luồng đầy đủ: RBAC, câu hỏi, nhập CSV, nhóm, giao đề, là
     const s = await e2.post(`/exams/${ex.body.exam.id}/start`);
     const opt = (qid, text) => s.body.questions.find(x => x.id === qid).options.find(o => o.text === text).id;
     const url = `/exams/attempts/${s.body.attemptId}/answer`;
+    assert.equal(s.body.instant, true);
     assert.equal((await e2.post(url, { questionId: ids.s, selectedIds: [] })).status, 400);
     assert.equal((await e2.post(url, { questionId: ids.m, selectedIds: ['x'] })).status, 400); // ngoài đề
     assert.equal((await e1.post(url, { questionId: ids.s, selectedIds: [opt(ids.s, 'A')] })).status, 404); // bài người khác
@@ -314,6 +315,9 @@ test('luồng đầy đủ: RBAC, câu hỏi, nhập CSV, nhóm, giao đề, là
 
       const sub = waitFor(sMon, 'room:update', d => d.submitted.some(u => u.fullName === 'nv2'));
       const optA = run.body.questions[0].options.find(o => o.text === 'A').id;
+      // phòng thi trực tiếp không cho xem đáp án trước khi nộp
+      assert.equal(run.body.instant, false);
+      assert.equal((await e2.post(`/exams/attempts/${run.body.attemptId}/answer`, { questionId: ids.s, selectedIds: [optA] })).status, 403);
       assert.equal((await e2.post(`/exams/attempts/${run.body.attemptId}/submit`, { answers: { [ids.s]: [optA] } })).status, 200);
       await sub;
     } finally { sMon.close(); sNv.close(); }

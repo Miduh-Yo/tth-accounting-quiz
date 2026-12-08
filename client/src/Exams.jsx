@@ -72,12 +72,14 @@ function TakeExam({ session, onFinish }) {
     const cur = answers[q.id] || [];
     const next = q.type === 'MULTIPLE' ? (cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]) : [id];
     setAnswers({ ...answers, [q.id]: next });
+    // Câu một đáp án: chọn là chấm luôn. Câu nhiều đáp án chờ bấm "Kiểm tra".
+    if (session.instant && q.type !== 'MULTIPLE') check(q, next);
   }
-  async function check(q) {
-    if (checking[q.id] || checked[q.id] || !answers[q.id]?.length) return;
+  async function check(q, selectedIds = answers[q.id]) {
+    if (checking[q.id] || checked[q.id] || !selectedIds?.length) return;
     setChecking(c => ({ ...c, [q.id]: true })); setCheckError(c => ({ ...c, [q.id]: '' }));
     try {
-      const r = await api(`/exams/attempts/${session.attemptId}/answer`, { method: 'POST', body: { questionId: q.id, selectedIds: answers[q.id] } });
+      const r = await api(`/exams/attempts/${session.attemptId}/answer`, { method: 'POST', body: { questionId: q.id, selectedIds } });
       setChecked(c => ({ ...c, [q.id]: r }));
     } catch (e) { setCheckError(c => ({ ...c, [q.id]: e.message })); }
     finally { setChecking(c => ({ ...c, [q.id]: false })); }
@@ -88,12 +90,12 @@ function TakeExam({ session, onFinish }) {
 
   const total = session.questions.length;
   const right = Object.values(checked).filter(c => c.isCorrect).length;
-  const navState = id => checked[id] ? (checked[id].isCorrect ? ['right', ', đúng'] : ['wrong', ', sai']) : answers[id]?.length ? ['done', ', đã chọn, chưa kiểm tra'] : ['', ''];
+  const navState = id => checked[id] ? (checked[id].isCorrect ? ['right', ', đúng'] : ['wrong', ', sai']) : answers[id]?.length ? ['done', session.instant ? ', đã chọn, chưa kiểm tra' : ', đã trả lời'] : ['', ''];
   const jump = id => document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return <div>
     <div className="exam-bar">
       <h2>{session.exam.title}</h2>
-      <span className="exam-progress">Đã trả lời {answered}/{total} câu · đúng {right}</span>
+      <span className="exam-progress">Đã trả lời {answered}/{total} câu{session.instant && ` · đúng ${right}`}</span>
       <span className={left < 5 * 60000 ? 'timer low' : 'timer'} role="timer" aria-label="Thời gian còn lại">{mm}:{ss}</span>
     </div>
     <div className="exam-layout">
@@ -108,7 +110,12 @@ function TakeExam({ session, onFinish }) {
               {q.options.map(o => {
                 const on = (answers[q.id] || []).includes(o.id);
                 if (c) return <ResultOption key={o.id} text={o.text} correct={c.correctIds.includes(o.id)} picked={c.selectedIds.includes(o.id)} />;
-                return <label key={o.id} className={on ? 'check-row option selected' : 'check-row option'}>
+                const cls = on ? 'check-row option selected' : 'check-row option';
+                // Chấm ngay thì dùng nút: phím mũi tên trên radio sẽ khoá nhầm đáp án.
+                if (session.instant && q.type !== 'MULTIPLE') return <button type="button" key={o.id} className={cls} disabled={checking[q.id]} onClick={() => pick(q, o.id)}>
+                  <span className="grow">{o.text}</span>
+                </button>;
+                return <label key={o.id} className={cls}>
                   <input type={q.type === 'MULTIPLE' ? 'checkbox' : 'radio'} name={q.id} checked={on} onChange={() => pick(q, o.id)} />
                   <span className="grow">{o.text}</span>
                 </label>;
@@ -117,7 +124,7 @@ function TakeExam({ session, onFinish }) {
             {c ? <>
               {c.explanation && <p className="note"><b>Giải thích:</b> {c.explanation}</p>}
               <Basis q={c} />
-            </> : <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }}
+            </> : session.instant && (q.type === 'MULTIPLE' || answers[q.id]?.length > 0) && <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }}
               disabled={!answers[q.id]?.length || checking[q.id]} onClick={() => check(q)}>{checking[q.id] ? 'Đang kiểm tra…' : 'Kiểm tra'}</button>}
             {checkError[q.id] && <div className="alert alert-danger" role="alert">{checkError[q.id]}</div>}
           </section>;
@@ -137,7 +144,7 @@ function TakeExam({ session, onFinish }) {
           {session.questions.map((q, i) => <a key={q.id} href={`#q-${q.id}`} className={navState(q.id)[0]}
             onClick={e => { e.preventDefault(); jump(q.id); }} aria-label={`Câu ${i + 1}${navState(q.id)[1]}`}>{i + 1}</a>)}
         </div>
-        <span className="muted">Xanh lá: đúng · Đỏ: sai · Xanh đặc: đã chọn, chưa kiểm tra.</span>
+        <span className="muted">{session.instant ? 'Xanh lá: đúng · Đỏ: sai · Xanh đặc: đã chọn, chưa kiểm tra.' : 'Ô đặc là câu đã trả lời.'}</span>
       </aside>
     </div>
   </div>;

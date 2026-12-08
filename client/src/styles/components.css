@@ -57,6 +57,7 @@
 .check-row.option { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: border-color var(--ease), background var(--ease); }
 .check-row.option:hover { border-color: var(--gray-400); }
 .check-row.option.selected { border-color: var(--primary-500); background: var(--primary-50); }
+button.check-row.option { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .check-row .grow { flex: 1; min-width: 0; }
 .pick-list { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); background: var(--surface); }
 .password-wrap { position: relative; }
