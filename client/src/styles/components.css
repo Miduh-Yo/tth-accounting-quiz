@@ -128,6 +128,8 @@ tr.editing td { background: var(--primary-50); }
 .q-nav-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .q-nav-grid a { display: grid; place-items: center; height: 32px; border: 1px solid var(--gray-300); border-radius: var(--radius); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-decoration: none; color: var(--gray-600); }
 .q-nav-grid a.done { background: var(--primary-600); border-color: var(--primary-600); color: #fff; }
+.q-nav-grid a.right { background: var(--success-bg); border-color: var(--success-bd); color: var(--success-fg); }
+.q-nav-grid a.wrong { background: var(--danger-bg); border-color: var(--danger-bd); color: var(--danger-fg); }
 .score { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
 .score b { font-size: 40px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--gray-300); }

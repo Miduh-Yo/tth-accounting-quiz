@@ -178,6 +178,30 @@ test('luồng đầy đủ: RBAC, câu hỏi, nhập CSV, nhóm, giao đề, là
     assert.deepEqual([r.body.attempt.late, r.body.attempt.correct], [true, 0]);
   });
 
+  await t.test('kiểm tra từng câu: trả đáp án, khoá câu đã chấm, làm tiếp và nộp vẫn giữ nguyên', async () => {
+    const ex = await admin.post('/exams', { title: 'Đề chấm ngay', durationMinutes: 5, questionIds: [ids.s, ids.t], assignAll: true });
+    await admin.patch(`/exams/${ex.body.exam.id}/status`, { status: 'PUBLISHED' });
+    const s = await e2.post(`/exams/${ex.body.exam.id}/start`);
+    const opt = (qid, text) => s.body.questions.find(x => x.id === qid).options.find(o => o.text === text).id;
+    const url = `/exams/attempts/${s.body.attemptId}/answer`;
+    assert.equal((await e2.post(url, { questionId: ids.s, selectedIds: [] })).status, 400);
+    assert.equal((await e2.post(url, { questionId: ids.m, selectedIds: ['x'] })).status, 400); // ngoài đề
+    assert.equal((await e1.post(url, { questionId: ids.s, selectedIds: [opt(ids.s, 'A')] })).status, 404); // bài người khác
+    const wrong = await e2.post(url, { questionId: ids.s, selectedIds: [opt(ids.s, 'B')] });
+    assert.deepEqual([wrong.status, wrong.body.isCorrect, wrong.body.correctIds], [200, false, [opt(ids.s, 'A')]]);
+    assert.equal((await e2.post(url, { questionId: ids.s, selectedIds: [opt(ids.s, 'A')] })).status, 409); // không sửa được
+
+    const resumed = (await e2.post(`/exams/${ex.body.exam.id}/start`)).body;
+    assert.deepEqual(Object.keys(resumed.answers), [ids.s]); // chỉ lộ câu đã kiểm tra
+
+    // Nộp trễ: câu đã kiểm tra đúng giờ vẫn được tính, đáp án gửi kèm bị bỏ qua.
+    assert.equal((await e2.post(url, { questionId: ids.t, selectedIds: [opt(ids.t, 'Đúng')] })).body.isCorrect, true);
+    await prisma.attempt.update({ where: { id: s.body.attemptId }, data: { startedAt: new Date(Date.now() - 2 * 3600_000) } });
+    const r = await e2.post(`/exams/attempts/${s.body.attemptId}/submit`, { answers: { [ids.s]: [opt(ids.s, 'A')] } });
+    assert.deepEqual([r.body.attempt.late, r.body.attempt.correct, r.body.attempt.total], [true, 1, 2]);
+    assert.equal((await e2.post(url, { questionId: ids.t, selectedIds: [opt(ids.t, 'Đúng')] })).status, 409); // đã nộp
+  });
+
   await t.test('cảnh báo rời tab: đếm trong lúc làm bài, chỉ chủ bài, dừng sau khi nộp, hiện ở kết quả', async () => {
     const ex = await admin.post('/exams', { title: 'Đề rời tab', durationMinutes: 5, questionIds: [ids.s], assignAll: true });
     await admin.patch(`/exams/${ex.body.exam.id}/status`, { status: 'PUBLISHED' });

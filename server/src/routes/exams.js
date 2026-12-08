@@ -130,28 +130,33 @@ function bestPerUser(attempts) {
 
 // ---------- Nhân viên: làm bài ----------
 // Chấm bài: đúng khi tập đáp án chọn trùng khớp tập đáp án đúng.
+// Câu đã "Kiểm tra" trong lúc làm đã được lưu và khoá: skipDuplicates giữ nguyên, đáp án gửi kèm khi nộp không ghi đè được.
 async function finalize(attempt, selections, late) {
   const examQs = await prisma.examQuestion.findMany({
     where: { examId: attempt.examId },
     include: { question: { include: { options: true } } }
   });
   const exam = await prisma.exam.findUnique({ where: { id: attempt.examId } });
-  const rows = examQs.map(({ question }) => {
+  await prisma.attemptAnswer.createMany({ skipDuplicates: true, data: examQs.map(({ question }) => {
     const { picked, isCorrect } = gradeQuestion(question.options, selections[question.id]);
     return { attemptId: attempt.id, questionId: question.id, selectedIds: picked, isCorrect };
-  });
-  const correct = rows.filter(r => r.isCorrect).length;
-  const total = rows.length;
+  }) });
+  const correct = await prisma.attemptAnswer.count({ where: { attemptId: attempt.id, isCorrect: true } });
+  const total = examQs.length;
   const { percent, passed } = summarize(correct, total, exam.passPercent);
-  const [, updated] = await prisma.$transaction([
-    prisma.attemptAnswer.createMany({ data: rows }),
-    prisma.attempt.update({
-      where: { id: attempt.id },
-      data: { submittedAt: new Date(), late, correct, total, percent, passed }
-    })
-  ]);
-  return updated;
+  return prisma.attempt.update({
+    where: { id: attempt.id },
+    data: { submittedAt: new Date(), late, correct, total, percent, passed }
+  });
 }
+
+// Phần được tiết lộ cho một câu đã khoá đáp án.
+const revealed = (q, answer) => ({
+  selectedIds: answer.selectedIds, isCorrect: answer.isCorrect,
+  correctIds: q.options.filter(o => o.isCorrect).map(o => o.id),
+  explanation: q.explanation, reference: q.reference, document: q.document
+});
+const docSelect = { select: { title: true, code: true, url: true } };
 
 async function review(attemptId) {
   const attempt = await prisma.attempt.findUnique({
@@ -195,21 +200,20 @@ examsRouter.get('/', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-// Bắt đầu (hoặc tiếp tục) làm bài. Không bao giờ trả isCorrect cho người làm.
+// Bắt đầu (hoặc tiếp tục) làm bài. Chỉ trả đáp án đúng của những câu người làm đã kiểm tra.
 examsRouter.post('/:id/start', async (req, res, next) => {
   try {
     const exam = await prisma.exam.findFirst({
       where: { id: req.params.id, ...visibleTo(req.user.id) },
       include: { questions: { orderBy: { position: 'asc' },
-        include: { question: { include: { options: { orderBy: { position: 'asc' } } } } } } }
+        include: { question: { include: { options: { orderBy: { position: 'asc' } }, document: docSelect } } } } }
     });
     if (!exam || exam.status === 'DRAFT') return res.status(404).json({ error: 'Không tìm thấy đề thi' });
 
     const mine = await prisma.attempt.findMany({ where: { examId: exam.id, userId: req.user.id }, orderBy: { startedAt: 'desc' } });
     let attempt = mine[0];
     if (attempt && !attempt.submittedAt && Date.now() > deadline(attempt, exam).getTime() + GRACE_MS) {
-      await finalize(attempt, {}, true); // hết giờ mà chưa nộp: chấm 0 câu
-      attempt = { ...attempt, submittedAt: new Date(), percent: 0, correct: 0 };
+      attempt = await finalize(attempt, {}, true); // hết giờ mà chưa nộp: chỉ tính các câu đã kiểm tra
       mine[0] = attempt;
     }
     const retake = req.body?.retake === true && attempt?.submittedAt && !exam.live && exam.status === 'PUBLISHED';
@@ -229,14 +233,43 @@ examsRouter.post('/:id/start', async (req, res, next) => {
     const end = deadline(attempt, exam);
     if (attempt.submittedAt) return res.json({ done: true, attemptId: (pickBest(mine) ?? attempt).id });
 
+    const saved = new Map((await prisma.attemptAnswer.findMany({ where: { attemptId: attempt.id } })).map(a => [a.questionId, a]));
     res.json({
       done: false, attemptId: attempt.id, endsAt: end, serverNow: new Date(),
       exam: { id: exam.id, title: exam.title },
       questions: exam.questions.map(({ question: q }) => ({
         id: q.id, content: q.content, type: q.type,
         options: q.options.map(o => ({ id: o.id, text: o.text }))
-      }))
+      })),
+      answers: Object.fromEntries(exam.questions.filter(({ question: q }) => saved.has(q.id))
+        .map(({ question: q }) => [q.id, revealed(q, saved.get(q.id))]))
     });
+  } catch (e) { next(e); }
+});
+
+const answerSchema = z.object({ questionId: z.string(), selectedIds: z.array(z.string()).min(1, 'Chọn đáp án trước khi kiểm tra').max(8) });
+
+// Kiểm tra một câu ngay khi làm: lưu, khoá đáp án rồi mới trả đáp án đúng.
+examsRouter.post('/attempts/:attemptId/answer', async (req, res, next) => {
+  try {
+    const parsed = answerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+    const attempt = await prisma.attempt.findUnique({ where: { id: req.params.attemptId }, include: { exam: true } });
+    if (!attempt || attempt.userId !== req.user.id) return res.status(404).json({ error: 'Không tìm thấy bài làm' });
+    if (attempt.submittedAt) return res.status(409).json({ error: 'Bài đã được nộp' });
+    if (Date.now() > deadline(attempt, attempt.exam).getTime() + GRACE_MS) return res.status(400).json({ error: 'Đã hết giờ làm bài' });
+    const link = await prisma.examQuestion.findUnique({
+      where: { examId_questionId: { examId: attempt.examId, questionId: parsed.data.questionId } },
+      include: { question: { include: { options: { orderBy: { position: 'asc' } }, document: docSelect } } }
+    });
+    if (!link) return res.status(400).json({ error: 'Câu hỏi không thuộc đề thi' });
+    const { picked, isCorrect } = gradeQuestion(link.question.options, parsed.data.selectedIds);
+    if (!picked.length) return res.status(400).json({ error: 'Đáp án không hợp lệ' });
+    // skipDuplicates: hai yêu cầu đồng thời chỉ một cái ghi được.
+    const { count } = await prisma.attemptAnswer.createMany({ skipDuplicates: true,
+      data: [{ attemptId: attempt.id, questionId: link.questionId, selectedIds: picked, isCorrect }] });
+    if (!count) return res.status(409).json({ error: 'Câu này đã được trả lời' });
+    res.json(revealed(link.question, { selectedIds: picked, isCorrect }));
   } catch (e) { next(e); }
 });
 
@@ -250,7 +283,7 @@ examsRouter.post('/attempts/:attemptId/submit', async (req, res, next) => {
     if (!attempt || attempt.userId !== req.user.id) return res.status(404).json({ error: 'Không tìm thấy bài làm' });
     if (attempt.submittedAt) return res.status(409).json({ error: 'Bài đã được nộp' });
     const late = Date.now() > deadline(attempt, attempt.exam).getTime() + GRACE_MS;
-    // Nộp trễ quá thời gian cho phép: không nhận đáp án, chấm 0 câu.
+    // Nộp trễ quá thời gian cho phép: không nhận thêm đáp án, chỉ tính các câu đã kiểm tra đúng giờ.
     await finalize(attempt, late ? {} : parsed.data.answers, late);
     if (attempt.exam.live) broadcastRoom(attempt.examId);
     await audit(req, 'EXAM_SUBMITTED', { targetType: 'Attempt', targetId: attempt.id, detail: late ? 'late' : undefined });

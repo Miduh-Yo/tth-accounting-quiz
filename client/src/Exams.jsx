@@ -6,11 +6,31 @@ import { LiveLobby, LiveMonitor } from './LiveRoom.jsx';
 
 const STATUS_LABEL = { DRAFT: 'Nháp', PUBLISHED: 'Đang mở', CLOSED: 'Đã đóng' };
 
+// Một đáp án sau khi đã chấm: tô đúng / sai.
+function ResultOption({ text, correct, picked, who }) {
+  return <div className={`review-opt ${correct ? 'correct' : picked ? 'wrong' : 'plain'}`}>
+    {correct ? <Check /> : picked ? <X /> : <Minus />}
+    <span>{text}{picked && <em> ({who ? 'đã chọn' : 'bạn chọn'})</em>}{correct && !picked && <em> (đáp án đúng)</em>}</span>
+  </div>;
+}
+
+function Basis({ q }) {
+  if (!q.document && !q.reference) return null;
+  const name = q.document && [q.document.code, q.document.title].filter(Boolean).join(' · ');
+  return <p className="note"><b>Căn cứ:</b> {q.document && (q.document.url
+    ? <a href={q.document.url} target="_blank" rel="noopener noreferrer">{name}</a>
+    : name)}{q.document && q.reference && ' — '}{q.reference}</p>;
+}
+
 // ---------- Màn làm bài ----------
 function TakeExam({ session, onFinish }) {
   const { confirm, dismiss } = useDialog();
   useEffect(() => dismiss, []);
-  const [answers, setAnswers] = useState({});
+  // checked: câu đã kiểm tra (máy chủ đã lưu, không đổi được nữa); answers: lựa chọn trên màn hình.
+  const [checked, setChecked] = useState(session.answers || {});
+  const [checking, setChecking] = useState({});
+  const [checkError, setCheckError] = useState({});
+  const [answers, setAnswers] = useState(() => Object.fromEntries(Object.entries(session.answers || {}).map(([id, c]) => [id, c.selectedIds])));
   // Bù lệch đồng hồ giữa máy thí sinh và máy chủ.
   const skew = useRef(session.serverNow ? new Date(session.serverNow) - Date.now() : 0);
   const remaining = () => Math.max(0, new Date(session.endsAt) - (Date.now() + skew.current));
@@ -48,38 +68,60 @@ function TakeExam({ session, onFinish }) {
   useEffect(() => { if (left === 0) submit(); }, [left]);
 
   function pick(q, id) {
+    if (checked[q.id] || checking[q.id]) return;
     const cur = answers[q.id] || [];
     const next = q.type === 'MULTIPLE' ? (cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]) : [id];
     setAnswers({ ...answers, [q.id]: next });
+  }
+  async function check(q) {
+    if (checking[q.id] || checked[q.id] || !answers[q.id]?.length) return;
+    setChecking(c => ({ ...c, [q.id]: true })); setCheckError(c => ({ ...c, [q.id]: '' }));
+    try {
+      const r = await api(`/exams/attempts/${session.attemptId}/answer`, { method: 'POST', body: { questionId: q.id, selectedIds: answers[q.id] } });
+      setChecked(c => ({ ...c, [q.id]: r }));
+    } catch (e) { setCheckError(c => ({ ...c, [q.id]: e.message })); }
+    finally { setChecking(c => ({ ...c, [q.id]: false })); }
   }
   const mm = String(Math.floor(left / 60000)).padStart(2, '0');
   const ss = String(Math.floor(left / 1000) % 60).padStart(2, '0');
   const answered = Object.values(answers).filter(a => a.length).length;
 
   const total = session.questions.length;
+  const right = Object.values(checked).filter(c => c.isCorrect).length;
+  const navState = id => checked[id] ? (checked[id].isCorrect ? ['right', ', đúng'] : ['wrong', ', sai']) : answers[id]?.length ? ['done', ', đã chọn, chưa kiểm tra'] : ['', ''];
   const jump = id => document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return <div>
     <div className="exam-bar">
       <h2>{session.exam.title}</h2>
-      <span className="exam-progress">Đã trả lời {answered}/{total} câu</span>
+      <span className="exam-progress">Đã trả lời {answered}/{total} câu · đúng {right}</span>
       <span className={left < 5 * 60000 ? 'timer low' : 'timer'} role="timer" aria-label="Thời gian còn lại">{mm}:{ss}</span>
     </div>
     <div className="exam-layout">
       <div className="exam-main panel panel-body">
         {focusLost > 0 && <div className="alert alert-warning" role="alert"><AlertTriangle />Bạn đã rời khỏi màn hình làm bài {focusLost} lần. Việc này được ghi nhận và quản trị viên có thể xem.</div>}
-        {session.questions.map((q, i) => <section key={q.id} id={`q-${q.id}`} className="take-q">
-          <p className="q-text"><span className="q-no">Câu {i + 1}.</span>{q.content}</p>
-          {q.type === 'MULTIPLE' && <p className="q-hint">Chọn một hoặc nhiều đáp án.</p>}
-          <div className="option-list">
-            {q.options.map(o => {
-              const on = (answers[q.id] || []).includes(o.id);
-              return <label key={o.id} className={on ? 'check-row option selected' : 'check-row option'}>
-                <input type={q.type === 'MULTIPLE' ? 'checkbox' : 'radio'} name={q.id} checked={on} onChange={() => pick(q, o.id)} />
-                <span className="grow">{o.text}</span>
-              </label>;
-            })}
-          </div>
-        </section>)}
+        {session.questions.map((q, i) => {
+          const c = checked[q.id];
+          return <section key={q.id} id={`q-${q.id}`} className="take-q">
+            <p className="q-text"><span className="q-no">Câu {i + 1}.</span>{q.content}{c && <> <span className={c.isCorrect ? 'chip chip-success' : 'chip chip-danger'}>{c.isCorrect ? 'Đúng' : 'Sai'}</span></>}</p>
+            {q.type === 'MULTIPLE' && !c && <p className="q-hint">Chọn một hoặc nhiều đáp án.</p>}
+            <div className="option-list" aria-live="polite">
+              {q.options.map(o => {
+                const on = (answers[q.id] || []).includes(o.id);
+                if (c) return <ResultOption key={o.id} text={o.text} correct={c.correctIds.includes(o.id)} picked={c.selectedIds.includes(o.id)} />;
+                return <label key={o.id} className={on ? 'check-row option selected' : 'check-row option'}>
+                  <input type={q.type === 'MULTIPLE' ? 'checkbox' : 'radio'} name={q.id} checked={on} onChange={() => pick(q, o.id)} />
+                  <span className="grow">{o.text}</span>
+                </label>;
+              })}
+            </div>
+            {c ? <>
+              {c.explanation && <p className="note"><b>Giải thích:</b> {c.explanation}</p>}
+              <Basis q={c} />
+            </> : <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }}
+              disabled={!answers[q.id]?.length || checking[q.id]} onClick={() => check(q)}>{checking[q.id] ? 'Đang kiểm tra…' : 'Kiểm tra'}</button>}
+            {checkError[q.id] && <div className="alert alert-danger" role="alert">{checkError[q.id]}</div>}
+          </section>;
+        })}
         {error && <div className="alert alert-danger" role="alert">{error}</div>}
         <div className="actions-row">
           <button className={`btn btn-primary${busy ? ' btn-loading' : ''}`} disabled={busy} onClick={async () => {
@@ -92,10 +134,10 @@ function TakeExam({ session, onFinish }) {
       <aside className="q-nav panel" aria-label="Danh sách câu hỏi">
         <span className="section-title">Danh sách câu</span>
         <div className="q-nav-grid">
-          {session.questions.map((q, i) => <a key={q.id} href={`#q-${q.id}`} className={(answers[q.id] || []).length ? 'done' : ''}
-            onClick={e => { e.preventDefault(); jump(q.id); }} aria-label={`Câu ${i + 1}${(answers[q.id] || []).length ? ', đã trả lời' : ''}`}>{i + 1}</a>)}
+          {session.questions.map((q, i) => <a key={q.id} href={`#q-${q.id}`} className={navState(q.id)[0]}
+            onClick={e => { e.preventDefault(); jump(q.id); }} aria-label={`Câu ${i + 1}${navState(q.id)[1]}`}>{i + 1}</a>)}
         </div>
-        <span className="muted">Ô đặc là câu đã trả lời.</span>
+        <span className="muted">Xanh lá: đúng · Đỏ: sai · Xanh đặc: đã chọn, chưa kiểm tra.</span>
       </aside>
     </div>
   </div>;
@@ -120,19 +162,10 @@ function Review({ data, onBack, who, backLabel = 'Quay lại danh sách' }) {
       {items.map((q, i) => <section key={q.id} className="take-q">
         <p className="q-text"><span className="q-no">Câu {i + 1}.</span>{q.content} <span className={q.isCorrect ? 'chip chip-success' : 'chip chip-danger'}>{q.isCorrect ? 'Đúng' : 'Sai'}</span></p>
         <div className="option-list">
-          {q.options.map(o => {
-            const picked = q.selectedIds.includes(o.id);
-            const cls = o.isCorrect ? 'correct' : picked ? 'wrong' : 'plain';
-            return <div key={o.id} className={`review-opt ${cls}`}>
-              {o.isCorrect ? <Check /> : picked ? <X /> : <Minus />}
-              <span>{o.text}{picked && <em> ({who ? 'đã chọn' : 'bạn chọn'})</em>}{o.isCorrect && !picked && <em> (đáp án đúng)</em>}</span>
-            </div>;
-          })}
+          {q.options.map(o => <ResultOption key={o.id} text={o.text} correct={o.isCorrect} picked={q.selectedIds.includes(o.id)} who={who} />)}
         </div>
         {q.explanation && <p className="note"><b>Giải thích:</b> {q.explanation}</p>}
-        {(q.document || q.reference) && <p className="note"><b>Căn cứ:</b> {q.document && (q.document.url
-          ? <a href={q.document.url} target="_blank" rel="noopener noreferrer">{[q.document.code, q.document.title].filter(Boolean).join(' · ')}</a>
-          : [q.document.code, q.document.title].filter(Boolean).join(' · '))}{q.document && q.reference && ' — '}{q.reference}</p>}
+        <Basis q={q} />
       </section>)}
     </div>
   </div>;
